@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Regression Algorithms: PR vs GPR — Interactive Tutorial</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0f0f1a;
+    color: #e0e0f0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    line-height: 1.7;
+    padding: 0 0 60px 0;
+  }
+
+  header {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    padding: 60px 40px 50px;
+    text-align: center;
+    border-bottom: 1px solid #2a2a4a;
+  }
+
+  header h1 {
+    font-size: 2.6rem;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    background: linear-gradient(90deg, #4f9eff, #a78bfa, #ff6b6b);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 12px;
+  }
+
+  header p {
+    font-size: 1.15rem;
+    color: #8888aa;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  .badge {
+    display: inline-block;
+    background: #1e1e3a;
+    border: 1px solid #3a3a5a;
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: 0.78rem;
+    color: #8888bb;
+    margin-top: 14px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  main { max-width: 900px; margin: 0 auto; padding: 0 24px; }
+
+  .section-card {
+    background: #13132a;
+    border: 1px solid #2a2a4a;
+    border-radius: 18px;
+    margin: 40px 0;
+    overflow: hidden;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  .section-header {
+    background: linear-gradient(90deg, #1a1a3a, #1e1e40);
+    padding: 22px 30px;
+    border-bottom: 1px solid #2a2a4a;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .section-num {
+    background: linear-gradient(135deg, #4f9eff, #7b5ea7);
+    color: #fff;
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 0.95rem;
+    flex-shrink: 0;
+  }
+
+  .section-header h2 { font-size: 1.25rem; font-weight: 600; color: #d0d0f0; }
+
+  .section-body { padding: 28px 30px; }
+
+  .analogy-box {
+    background: #1a1a35;
+    border-left: 3px solid #4f9eff;
+    border-radius: 0 10px 10px 0;
+    padding: 14px 18px;
+    margin: 16px 0;
+    font-style: italic;
+    color: #b0c8ff;
+  }
+
+  .warn-box {
+    background: #2a1a1a;
+    border-left: 3px solid #ff6b6b;
+    border-radius: 0 10px 10px 0;
+    padding: 14px 18px;
+    margin: 16px 0;
+    color: #ffaaaa;
+  }
+
+  .info-box {
+    background: #1a2a1a;
+    border-left: 3px solid #4fffb0;
+    border-radius: 0 10px 10px 0;
+    padding: 14px 18px;
+    margin: 16px 0;
+    color: #aaffcc;
+  }
+
+  canvas {
+    display: block;
+    border-radius: 12px;
+    background: #0a0a18;
+    border: 1px solid #2a2a4a;
+    margin: 18px auto;
+  }
+
+  .canvas-label {
+    text-align: center;
+    font-size: 0.82rem;
+    color: #6666aa;
+    margin-top: -12px;
+    margin-bottom: 10px;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 20px;
+    background: #0f0f22;
+    border-radius: 10px;
+    margin: 14px 0;
+    flex-wrap: wrap;
+  }
+
+  .controls label { color: #8888bb; font-size: 0.9rem; white-space: nowrap; }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    height: 6px;
+    background: #2a2a4a;
+    border-radius: 3px;
+    outline: none;
+    flex: 1;
+    min-width: 120px;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #4f9eff;
+    cursor: pointer;
+    box-shadow: 0 0 6px #4f9eff88;
+  }
+
+  .val-display {
+    background: #1e1e3a;
+    border: 1px solid #3a3a5a;
+    border-radius: 8px;
+    padding: 4px 12px;
+    font-size: 0.9rem;
+    color: #4f9eff;
+    font-weight: 600;
+    min-width: 40px;
+    text-align: center;
+  }
+
+  button {
+    background: linear-gradient(135deg, #4f9eff22, #4f9eff44);
+    border: 1px solid #4f9eff88;
+    color: #4f9eff;
+    padding: 8px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.88rem;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+
+  button:hover {
+    background: linear-gradient(135deg, #4f9eff44, #4f9eff66);
+    box-shadow: 0 0 10px #4f9eff44;
+  }
+
+  button.active {
+    background: #4f9eff;
+    color: #fff;
+  }
+
+  .legend {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin: 10px 0;
+    padding: 10px 16px;
+    background: #0f0f22;
+    border-radius: 8px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: #9090bb;
+  }
+
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .legend-line {
+    width: 28px; height: 3px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .legend-band {
+    width: 28px; height: 12px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  .fit-buttons { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+    font-size: 0.88rem;
+  }
+
+  th {
+    background: #1e1e3a;
+    padding: 12px 16px;
+    text-align: left;
+    border: 1px solid #2a2a4a;
+    color: #a0a0cc;
+    font-weight: 600;
+  }
+
+  td {
+    padding: 10px 16px;
+    border: 1px solid #1e1e3a;
+    color: #c0c0e0;
+  }
+
+  tr:nth-child(even) td { background: #111128; }
+
+  .pr-col { color: #4f9eff; }
+  .gpr-col { color: #ff6b6b; }
+
+  .check { color: #4fffb0; }
+  .cross { color: #ff6b6b; }
+
+  .math-block {
+    background: #0a0a18;
+    border: 1px solid #2a2a4a;
+    border-radius: 10px;
+    padding: 16px 20px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.88rem;
+    color: #a0d0ff;
+    margin: 14px 0;
+    overflow-x: auto;
+  }
+
+  .pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    margin: 0 3px;
+  }
+
+  .pill-blue { background: #4f9eff22; border: 1px solid #4f9eff88; color: #4f9eff; }
+  .pill-red { background: #ff6b6b22; border: 1px solid #ff6b6b88; color: #ff6b6b; }
+  .pill-green { background: #4fffb022; border: 1px solid #4fffb088; color: #4fffb0; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 650px) { .two-col { grid-template-columns: 1fr; } }
+
+  .col-card {
+    background: #0f0f22;
+    border: 1px solid #2a2a4a;
+    border-radius: 12px;
+    padding: 18px;
+  }
+
+  .col-card h4 { margin-bottom: 10px; font-size: 1rem; }
+  .col-card ul { padding-left: 18px; color: #9090bb; font-size: 0.88rem; }
+  .col-card ul li { margin-bottom: 6px; }
+
+  .soh-highlight {
+    background: linear-gradient(135deg, #1a1535, #1a2035);
+    border: 1px solid #4f9eff44;
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin: 16px 0;
+  }
+
+  .soh-highlight h4 { color: #4f9eff; margin-bottom: 10px; }
+  .soh-highlight p { color: #9090bb; font-size: 0.9rem; }
+
+  footer {
+    text-align: center;
+    padding: 30px;
+    color: #3a3a5a;
+    font-size: 0.8rem;
+    border-top: 1px solid #1a1a2e;
+    margin-top: 20px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Regression Algorithms</h1>
+  <p>An interactive guide for understanding Polynomial Regression and Gaussian Process Regression — no statistics background needed.</p>
+  <div class="badge">Interactive Tutorial</div>
+</header>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- SECTION 1: THE BIG PICTURE -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="section-card">
+  <div class="section-header">
+    <div class="section-num">1</div>
+    <h2>The Big Picture: What is Regression?</h2>
+  </div>
+  <div class="section-body">
+    <p>Imagine you recorded your car battery's voltage every few hours and plotted the readings on a graph. The dots don't form a perfect line — there's always some noise (measurement errors, temperature changes, etc.).</p>
+    <br>
+    <p><strong>Regression</strong> is the art of drawing the <em>best curve through messy data</em> — so you can understand the underlying pattern and predict future values.</p>
+
+    <div class="analogy-box">
+      Think of it like drawing the "average path" of a crowd of people walking from A to B. No single person walks perfectly straight, but there's a clear general direction. Regression finds that general direction from noisy data.
+    </div>
+
+    <p>But "best curve" can mean different things. See the three options below:</p>
+
+    <div class="fit-buttons">
+      <button id="btn-under" onclick="showFit('under')">Underfitting (too simple)</button>
+      <button id="btn-good" onclick="showFit('good')" class="active">Just Right</button>
+      <button id="btn-over" onclick="showFit('over')">Overfitting (too wiggly)</button>
+    </div>
+
+    <canvas id="canvas-bigpicture" width="840" height="300" style="max-width:100%;"></canvas>
+    <div class="canvas-label" id="fit-desc">Just Right: captures the real trend without chasing every noise spike</div>
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#aaaaff"></div>Battery voltage data (noisy)</div>
+      <div class="legend-item"><div class="legend-line" style="background:#4f9eff"></div>Fitted curve</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- SECTION 2: POLYNOMIAL REGRESSION -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="section-card">
+  <div class="section-header">
+    <div class="section-num">2</div>
+    <h2>Polynomial Regression <span class="pill pill-blue">PR</span></h2>
+  </div>
+  <div class="section-body">
+
+    <p>The simplest idea: fit a <strong>polynomial</strong> — a curve made of powers of x — through the data.</p>
+
+    <div class="analogy-box">
+      Analogy: Polynomial Regression is like bending a ruler. A straight ruler gives you a line (degree 1). A more flexible ruler can curve once (degree 2 — a parabola), twice (degree 3), or as many times as you want. The <em>degree</em> controls how flexible the curve is.
+    </div>
+
+    <p>The mathematical formula is built from "building blocks" stacked on top of each other:</p>
+
+    <div class="math-block">
+y = a₀  +  a₁·x  +  a₂·x²  +  a₃·x³  +  ...  +  aₙ·xⁿ
+
+│        │           │            │
+└ flat   └ tilt      └ one bend   └ two bends   (and so on...)
+  (bias)   (slope)
+    </div>
+
+    <p>The algorithm finds the best values of a₀, a₁, a₂, ... so the curve sits as close as possible to all data points.</p>
+
+    <br>
+    <p><strong>Try it:</strong> Move the slider to change the polynomial degree and watch how the curve changes.</p>
+
+    <div class="controls">
+      <label>Polynomial Degree:</label>
+      <input type="range" id="deg-slider" min="1" max="8" value="3" oninput="updateDegree(this.value)">
+      <div class="val-display" id="deg-val">3</div>
+    </div>
+
+    <canvas id="canvas-poly" width="840" height="300" style="max-width:100%;"></canvas>
+    <div class="canvas-label" id="poly-desc">Degree 3 — a good fit for smooth curves</div>
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#aaaaff"></div>Training data</div>
+      <div class="legend-item"><div class="legend-line" style="background:#4f9eff"></div>PR curve (degree <span id="leg-deg">3</span>)</div>
+      <div class="legend-item"><div class="legend-line" style="background:#ff6b6b; height:2px; border-top: 2px dashed #ff6b6b; background:none;"></div><span style="color:#ff6b6b">Extrapolation zone</span></div>
+    </div>
+
+    <br>
+    <h3 style="color:#ffaaaa; margin-bottom:10px;">⚠ Problem 1: Extrapolation Goes Wild</h3>
+    <p>PR works well <em>inside</em> the training range. But ask it to predict <em>outside</em> that range (the dashed red region), and it can fly off to infinity or negative infinity — completely wrong predictions!</p>
+
+    <br>
+    <h3 style="color:#ffaaaa; margin-bottom:10px;">⚠ Problem 2: No Uncertainty Estimate</h3>
+    <p>PR gives you <strong>exactly one number</strong> as a prediction — no sense of how confident or uncertain it is. This is dangerous when data is sparse or noisy.</p>
+
+    <div class="warn-box">
+      If your battery voltage drops to 3.1V and PR says "SOH = 82%", you have no idea if that's definitely 82% or anywhere from 60% to 100%. You're flying blind.
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- SECTION 3: GAUSSIAN PROCESS REGRESSION -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="section-card">
+  <div class="section-header">
+    <div class="section-num">3</div>
+    <h2>Gaussian Process Regression <span class="pill pill-red">GPR</span></h2>
+  </div>
+  <div class="section-body">
+
+    <p>GPR takes a completely different approach. Instead of fitting one curve, it <strong>thinks about all possible curves at once</strong> and asks: "Given the data I've seen, which curves are most plausible?"</p>
+
+    <div class="analogy-box">
+      Analogy: Imagine you ask 1,000 expert engineers to independently draw what they think the battery degradation curve looks like. Before seeing any data, they'll draw all sorts of curves — a "cloud" of guesses. After you show them the data points, they'll all revise their drawings to pass near those points. The average of all their revised drawings is your prediction. The spread of their drawings at each point tells you the uncertainty.
+    </div>
+
+    <br>
+    <h3 style="margin-bottom:14px; color:#d0d0f0;">Prior → Posterior: Learning from Data</h3>
+
+    <div class="two-col">
+      <div>
+        <p style="font-size:0.9rem; color:#8888aa; margin-bottom:8px;"><strong style="color:#a0c0ff">Prior</strong> — before seeing data:</p>
+        <canvas id="canvas-prior" width="390" height="220" style="max-width:100%; margin:0;"></canvas>
+        <div class="canvas-label">Many possible curves — all "reasonable"</div>
+      </div>
+      <div>
+        <p style="font-size:0.9rem; color:#8888aa; margin-bottom:8px;"><strong style="color:#ff6b6b">Posterior</strong> — after seeing data:</p>
+        <canvas id="canvas-posterior" width="390" height="220" style="max-width:100%; margin:0;"></canvas>
+        <div class="canvas-label">Curves now constrained to pass near the data points</div>
+      </div>
+    </div>
+
+    <br>
+    <h3 style="margin-bottom:14px; color:#d0d0f0;">GPR Full Prediction: Mean + Confidence Bands</h3>
+
+    <p>The final GPR output gives you three things at every x position:</p>
+    <ul style="padding-left:20px; margin:10px 0; color:#9090bb;">
+      <li><strong style="color:#ff6b6b">Mean line</strong> — the best single guess (average of all plausible curves)</li>
+      <li><strong style="color:#ff6b6b88">Dark band (±1σ)</strong> — ~68% confidence region: the "probably here" zone</li>
+      <li><strong style="color:#ff6b6b44">Light band (±2σ)</strong> — ~95% confidence region: the "almost certainly here" zone</li>
+    </ul>
+
+    <div class="controls">
+      <label>Noise Level:</label>
+      <input type="range" id="noise-slider" min="1" max="5" value="2" oninput="updateGPR()" style="flex:1; min-width:100px;">
+      <label>Length Scale:</label>
+      <input type="range" id="ls-slider" min="5" max="30" value="15" oninput="updateGPR()" style="flex:1; min-width:100px;">
+      <button onclick="regenerateGPR()">New Data</button>
+    </div>
+
+    <canvas id="canvas-gpr" width="840" height="300" style="max-width:100%;"></canvas>
+    <div class="canvas-label">GPR prediction with uncertainty bands — notice how bands WIDEN in data gaps</div>
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#ffffff"></div>Data points</div>
+      <div class="legend-item"><div class="legend-line" style="background:#ff6b6b"></div>GPR mean</div>
+      <div class="legend-item"><div class="legend-band" style="background:#ff6b6b88; border-radius:3px;"></div>±1σ (68%)</div>
+      <div class="legend-item"><div class="legend-band" style="background:#ff6b6b33; border-radius:3px;"></div>±2σ (95%)</div>
+    </div>
+
+    <br>
+    <div class="info-box">
+      <strong>Key insight:</strong> The confidence band WIDENS in regions where you have no data. This is GPR being honest — "I don't have information here, so I'm less certain." PR doesn't do this; it pretends to be equally confident everywhere (even when it's very wrong).
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- SECTION 4: SIDE-BY-SIDE COMPARISON -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="section-card">
+  <div class="section-header">
+    <div class="section-num">4</div>
+    <h2>Side-by-Side Comparison</h2>
+  </div>
+  <div class="section-body">
+
+    <p>Same dataset. Same task. Two very different stories.</p>
+
+    <div class="controls">
+      <label>PR Degree:</label>
+      <input type="range" id="cmp-deg" min="1" max="8" value="4" oninput="updateComparison()">
+      <div class="val-display" id="cmp-deg-val">4</div>
+      <button onclick="regenerateComparison()">New Dataset</button>
+    </div>
+
+    <canvas id="canvas-compare" width="840" height="340" style="max-width:100%;"></canvas>
+    <div class="canvas-label">Left half: PR curve only — no uncertainty. Right half: GPR mean + confidence bands. Gap region shows the key difference.</div>
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#ffffff"></div>Data points</div>
+      <div class="legend-item"><div class="legend-line" style="background:#4f9eff"></div>PR fit</div>
+      <div class="legend-item"><div class="legend-line" style="background:#ff6b6b"></div>GPR mean</div>
+      <div class="legend-item"><div class="legend-band" style="background:#ff6b6b55; border-radius:3px;"></div>GPR uncertainty</div>
+    </div>
+
+    <br>
+    <h3 style="margin-bottom:16px; color:#d0d0f0;">PR vs GPR: Head-to-Head</h3>
+
+    <table>
+      <tr>
+        <th>Criterion</th>
+        <th class="pr-col">Polynomial Regression</th>
+        <th class="gpr-col">Gaussian Process Regression</th>
+      </tr>
+      <tr>
+        <td>How it works</td>
+        <td>Fits one fixed-shape curve</td>
+        <td>Learns a distribution over all possible curves</td>
+      </tr>
+      <tr>
+        <td>Output</td>
+        <td>Single predicted value</td>
+        <td>Predicted value + confidence interval</td>
+      </tr>
+      <tr>
+        <td>Uncertainty aware?</td>
+        <td><span class="cross">✗ No</span></td>
+        <td><span class="check">✓ Yes — at every point</span></td>
+      </tr>
+      <tr>
+        <td>Extrapolation</td>
+        <td><span class="cross">✗ Often diverges wildly</span></td>
+        <td><span class="check">✓ Returns to prior with wide bands</span></td>
+      </tr>
+      <tr>
+        <td>Sparse data gaps</td>
+        <td>Continues curve with false confidence</td>
+        <td>Widens uncertainty band honestly</td>
+      </tr>
+      <tr>
+        <td>Complexity</td>
+        <td><span class="check">✓ Simple, fast</span></td>
+        <td>Slower, scales as O(n³)</td>
+      </tr>
+      <tr>
+        <td>Tunable parameters</td>
+        <td>Polynomial degree</td>
+        <td>Kernel type, length scale, noise level</td>
+      </tr>
+      <tr>
+        <td>Best for</td>
+        <td>Simple, low-noise, well-understood relationships</td>
+        <td>Noisy data where knowing uncertainty matters</td>
+      </tr>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- SECTION 5: WHY GPR FOR BATTERY SOH? -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="section-card">
+  <div class="section-header">
+    <div class="section-num">5</div>
+    <h2>Why GPR for Battery State-of-Health (SOH)?</h2>
+  </div>
+  <div class="section-body">
+
+    <p>Battery State-of-Health (SOH) is a measure of how much capacity a battery has left compared to when it was new. Predicting SOH from measurements (voltage, current, temperature, cycle count) is a classic regression problem — and it's <em>hard</em>:</p>
+
+    <ul style="padding-left:20px; margin:12px 0; color:#9090bb;">
+      <li>Measurements are <strong>sparse</strong> (you don't run full charge-discharge tests every day)</li>
+      <li>Data is <strong>noisy</strong> (temperature, load variation, measurement error)</li>
+      <li>Battery degradation varies <strong>between cells</strong> — one model doesn't fit all</li>
+      <li>Decisions based on SOH can have <strong>safety consequences</strong></li>
+    </ul>
+
+    <div class="soh-highlight">
+      <h4>The Critical Advantage: Knowing When You Don't Know</h4>
+      <p>PR says: "SOH = 78.3%." Full stop. You have no idea if this is reliable or a wild guess.<br><br>
+      GPR says: "SOH = 78.3% ± 2.1% (95% confidence)." Or in a sparse region: "SOH ≈ 75% ± 12% — I'm not very sure here, you should get more measurements."<br><br>
+      For battery management systems (BMS), this distinction is critical. Overestimating SOH in an EV could leave a driver stranded. Underestimating triggers premature replacement. Knowing the uncertainty lets you make smarter, safer decisions.</p>
+    </div>
+
+    <canvas id="canvas-soh" width="840" height="300" style="max-width:100%;"></canvas>
+    <div class="canvas-label">Simulated battery SOH vs cycle number — GPR shows where predictions are reliable vs uncertain</div>
+
+    <div class="two-col" style="margin-top:20px;">
+      <div class="col-card">
+        <h4 style="color:#4f9eff;">When to use PR for SOH</h4>
+        <ul>
+          <li>You have a lot of clean data</li>
+          <li>You need fast, real-time predictions</li>
+          <li>The degradation pattern is well-known and smooth</li>
+          <li>Small errors are acceptable</li>
+        </ul>
+      </div>
+      <div class="col-card">
+        <h4 style="color:#ff6b6b;">When to use GPR for SOH</h4>
+        <ul>
+          <li>Data is sparse (early life, rare tests)</li>
+          <li>Safety margins must be quantified</li>
+          <li>Adapting to individual battery behavior</li>
+          <li>You need to know <em>when to trust</em> the model</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="info-box" style="margin-top:20px;">
+      <strong>Bottom line:</strong> For battery SOH in safety-critical systems, GPR is preferred not because it's always more accurate — but because it tells you <em>how accurate it is</em>. An uncertain prediction you know is uncertain is far safer than a confident-looking prediction you can't trust.
+    </div>
+
+  </div>
+</div>
+
+</main>
+
+<footer>
+  Interactive Regression Tutorial · Polynomial Regression & Gaussian Process Regression · For Battery SOH Education
+</footer>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// UTILITIES
+// ══════════════════════════════════════════════════════════════
+
+function seededRand(seed) {
+  let s = seed;
+  return () => {
+    s = (s * 1664525 + 1013904223) & 0xffffffff;
+    return (s >>> 0) / 0xffffffff;
+  };
+}
+
+function linspace(a, b, n) {
+  const arr = [];
+  for (let i = 0; i < n; i++) arr.push(a + (b - a) * i / (n - 1));
+  return arr;
+}
+
+function canvasSetup(id) {
+  const canvas = document.getElementById(id);
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.offsetWidth || canvas.width;
+  const H = canvas.offsetHeight || canvas.height;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  return { ctx, W, H };
+}
+
+// Map data coords to canvas pixels
+function makeMapper(xMin, xMax, yMin, yMax, W, H, pad = 40) {
+  return {
+    toX: x => pad + (x - xMin) / (xMax - xMin) * (W - 2 * pad),
+    toY: y => H - pad - (y - yMin) / (yMax - yMin) * (H - 2 * pad),
+    pad, W, H
+  };
+}
+
+function drawAxes(ctx, m, xLabel, yLabel) {
+  ctx.strokeStyle = '#2a2a4a';
+  ctx.lineWidth = 1;
+  // grid lines
+  for (let i = 0; i <= 5; i++) {
+    const y = m.pad + i * (m.H - 2 * m.pad) / 5;
+    ctx.beginPath(); ctx.moveTo(m.pad, y); ctx.lineTo(m.W - m.pad, y);
+    ctx.stroke();
+  }
+  for (let i = 0; i <= 6; i++) {
+    const x = m.pad + i * (m.W - 2 * m.pad) / 6;
+    ctx.beginPath(); ctx.moveTo(x, m.pad); ctx.lineTo(x, m.H - m.pad);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#3a3a5a';
+  ctx.lineWidth = 1.5;
+  // axes
+  ctx.beginPath(); ctx.moveTo(m.pad, m.pad); ctx.lineTo(m.pad, m.H - m.pad); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(m.pad, m.H - m.pad); ctx.lineTo(m.W - m.pad, m.H - m.pad); ctx.stroke();
+  // labels
+  if (xLabel) {
+    ctx.fillStyle = '#5a5a7a'; ctx.font = '11px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText(xLabel, m.W / 2, m.H - 6);
+  }
+  if (yLabel) {
+    ctx.save(); ctx.translate(12, m.H / 2); ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = '#5a5a7a'; ctx.font = '11px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText(yLabel, 0, 0); ctx.restore();
+  }
+}
+
+function drawPoints(ctx, xs, ys, m, color = '#aaaaff', r = 4) {
+  ctx.fillStyle = color;
+  xs.forEach((x, i) => {
+    ctx.beginPath();
+    ctx.arc(m.toX(x), m.toY(ys[i]), r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function drawLine(ctx, xs, ys, m, color, lw = 2.5, dash = []) {
+  ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash);
+  ctx.beginPath();
+  xs.forEach((x, i) => {
+    const px = m.toX(x), py = m.toY(ys[i]);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.stroke(); ctx.setLineDash([]);
+}
+
+// ══════════════════════════════════════════════════════════════
+// POLYNOMIAL FITTING (least squares via normal equations)
+// ══════════════════════════════════════════════════════════════
+
+function polyFit(xs, ys, degree) {
+  const n = xs.length, d = degree + 1;
+  // Build Vandermonde matrix
+  const A = xs.map(x => Array.from({ length: d }, (_, k) => Math.pow(x, k)));
+  // Normal equations: (A^T A) c = A^T y
+  const ATA = Array.from({ length: d }, (_, i) => Array.from({ length: d }, (_, j) => {
+    let s = 0; for (let k = 0; k < n; k++) s += A[k][i] * A[k][j]; return s;
+  }));
+  const ATy = Array.from({ length: d }, (_, i) => {
+    let s = 0; for (let k = 0; k < n; k++) s += A[k][i] * ys[k]; return s;
+  });
+  const coeffs = gaussSolve(ATA, ATy);
+  return coeffs;
+}
+
+function polyEval(coeffs, x) {
+  return coeffs.reduce((s, c, k) => s + c * Math.pow(x, k), 0);
+}
+
+function gaussSolve(A, b) {
+  const n = A.length;
+  const M = A.map((row, i) => [...row, b[i]]);
+  for (let col = 0; col < n; col++) {
+    let maxRow = col;
+    for (let row = col + 1; row < n; row++)
+      if (Math.abs(M[row][col]) > Math.abs(M[maxRow][col])) maxRow = row;
+    [M[col], M[maxRow]] = [M[maxRow], M[col]];
+    const pivot = M[col][col];
+    if (Math.abs(pivot) < 1e-12) continue;
+    for (let row = col + 1; row < n; row++) {
+      const f = M[row][col] / pivot;
+      for (let k = col; k <= n; k++) M[row][k] -= f * M[col][k];
+    }
+  }
+  const x = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    x[i] = M[i][n];
+    for (let j = i + 1; j < n; j++) x[i] -= M[i][j] * x[j];
+    x[i] /= M[i][i];
+  }
+  return x;
+}
+
+// ══════════════════════════════════════════════════════════════
+// GAUSSIAN PROCESS (RBF kernel, analytic posterior)
+// ══════════════════════════════════════════════════════════════
+
+function rbfKernel(x1, x2, lengthScale, signalVar) {
+  const d = (x1 - x2) / lengthScale;
+  return signalVar * Math.exp(-0.5 * d * d);
+}
+
+function buildKernelMatrix(xs1, xs2, ls, sv) {
+  return xs1.map(x1 => xs2.map(x2 => rbfKernel(x1, x2, ls, sv)));
+}
+
+function matAdd(A, B) { return A.map((r, i) => r.map((v, j) => v + B[i][j])); }
+function matMul(A, B) {
+  const m = A.length, n = B[0].length, p = B.length;
+  return Array.from({ length: m }, (_, i) =>
+    Array.from({ length: n }, (_, j) => {
+      let s = 0; for (let k = 0; k < p; k++) s += A[i][k] * B[k][j]; return s;
+    }));
+}
+function vecMul(M, v) { return M.map(row => row.reduce((s, val, j) => s + val * v[j], 0)); }
+
+function choleskyDecomp(A) {
+  const n = A.length;
+  const L = Array.from({ length: n }, () => new Array(n).fill(0));
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j <= i; j++) {
+      let s = A[i][j];
+      for (let k = 0; k < j; k++) s -= L[i][k] * L[j][k];
+      L[i][j] = i === j ? Math.sqrt(Math.max(s, 1e-10)) : s / L[j][j];
+    }
+  }
+  return L;
+}
+
+function cholSolve(L, b) {
+  const n = L.length;
+  const y = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    let s = b[i];
+    for (let j = 0; j < i; j++) s -= L[i][j] * y[j];
+    y[i] = s / L[i][i];
+  }
+  const x = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    let s = y[i];
+    for (let j = i + 1; j < n; j++) s -= L[j][i] * x[j];
+    x[i] = s / L[i][i];
+  }
+  return x;
+}
+
+function gpPredict(trainX, trainY, testX, ls, sv, noiseVar) {
+  const n = trainX.length;
+  const Kxx = buildKernelMatrix(trainX, trainX, ls, sv);
+  // Add noise to diagonal
+  const Kn = Kxx.map((row, i) => row.map((v, j) => i === j ? v + noiseVar : v));
+  const Ks = buildKernelMatrix(testX, trainX, ls, sv);
+  const Kss_diag = testX.map(x => rbfKernel(x, x, ls, sv));
+
+  const L = choleskyDecomp(Kn);
+  const alpha = cholSolve(L, trainY);
+  const mu = Ks.map(row => row.reduce((s, v, j) => s + v * alpha[j], 0));
+
+  // Variance: kss - Ks L^{-T} L^{-1} Ks^T diag
+  const sigma2 = testX.map((_, i) => {
+    const ksi = Ks[i];
+    const v = cholSolve(L, ksi);
+    const sum = v.reduce((s, val) => s + val * val, 0);
+    return Math.max(Kss_diag[i] - sum, 0);
+  });
+
+  return { mu, sigma: sigma2.map(Math.sqrt) };
+}
+
+// ══════════════════════════════════════════════════════════════
+// DATA GENERATION
+// ══════════════════════════════════════════════════════════════
+
+let globalSeed1 = 42, globalSeed2 = 77, globalSeed3 = 123;
+
+function genData1(seed) {
+  const rand = seededRand(seed);
+  const xs = [], ys = [];
+  for (let i = 0; i < 22; i++) {
+    const x = rand() * 8;
+    const y = 3.8 - 0.15 * x + 0.18 * Math.sin(1.5 * x) + (rand() - 0.5) * 0.3;
+    xs.push(x); ys.push(y);
+  }
+  return { xs, ys };
+}
+
+function genDataPoly(seed) {
+  const rand = seededRand(seed);
+  const xs = [], ys = [];
+  for (let i = 0; i < 18; i++) {
+    const x = 0.5 + rand() * 7;
+    const y = 2 + 0.8 * Math.sin(x) - 0.1 * x + (rand() - 0.5) * 0.4;
+    xs.push(x); ys.push(y);
+  }
+  return { xs, ys };
+}
+
+function genDataGPR(seed, noise = 0.2) {
+  const rand = seededRand(seed);
+  const xs = [], ys = [];
+  // sparse — leave a gap in middle
+  for (let i = 0; i < 8; i++) {
+    const x = 0.3 + rand() * 3.2;
+    const y = Math.sin(x) + 0.5 * Math.cos(2 * x) + (rand() - 0.5) * noise * 2;
+    xs.push(x); ys.push(y);
+  }
+  for (let i = 0; i < 7; i++) {
+    const x = 6.5 + rand() * 3;
+    const y = Math.sin(x) + 0.5 * Math.cos(2 * x) + (rand() - 0.5) * noise * 2;
+    xs.push(x); ys.push(y);
+  }
+  return { xs, ys };
+}
+
+function genDataSOH(seed) {
+  const rand = seededRand(seed);
+  const xs = [], ys = [];
+  // SOH decreases roughly linearly with cycles, with some noise
+  // Sparse measurements
+  const cycles = [10, 50, 100, 120, 200, 350, 500, 520, 700, 900];
+  cycles.forEach(c => {
+    const soh = 100 - 0.04 * c - 0.00002 * c * c + (rand() - 0.5) * 4;
+    xs.push(c); ys.push(Math.max(soh, 40));
+  });
+  return { xs, ys };
+}
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 1: BIG PICTURE
+// ══════════════════════════════════════════════════════════════
+
+let currentFit = 'good';
+const fitDescs = {
+  under: 'Underfitting: a straight line misses the curve — too simple, ignores real patterns',
+  good: 'Just Right: captures the real trend without chasing every noise spike',
+  over: 'Overfitting: the curve twists to hit every point — memorizes noise, not reality'
+};
+
+function drawBigPicture() {
+  const canvas = document.getElementById('canvas-bigpicture');
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.offsetWidth || 840;
+  const H = 300;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const { xs, ys } = genData1(42);
+  const pad = 45;
+  const xMin = 0, xMax = 8, yMin = 2.5, yMax = 4.5;
+  const m = makeMapper(xMin, xMax, yMin, yMax, W, H, pad);
+
+  ctx.fillStyle = '#0a0a18'; ctx.fillRect(0, 0, W, H);
+  drawAxes(ctx, m, 'Time (hours)', 'Voltage (V)');
+
+  // Draw fit curves
+  const testXs = linspace(xMin, xMax, 200);
+  let fitYs;
+
+  if (currentFit === 'under') {
+    const c = polyFit(xs, ys, 1);
+    fitYs = testXs.map(x => polyEval(c, x));
+    drawLine(ctx, testXs, fitYs, m, '#4f9eff', 2.5);
+  } else if (currentFit === 'good') {
+    const c = polyFit(xs, ys, 3);
+    fitYs = testXs.map(x => polyEval(c, x));
+    drawLine(ctx, testXs, fitYs, m, '#4fffb0', 2.5);
+  } else {
+    const c = polyFit(xs, ys, 10);
+    fitYs = testXs.map(x => Math.max(yMin - 0.5, Math.min(yMax + 0.5, polyEval(c, x))));
+    drawLine(ctx, testXs, fitYs, m, '#ff6b6b', 2.5);
+  }
+
+  drawPoints(ctx, xs, ys, m, '#aaaaff', 5);
+
+  // label
+  const labels = { under: 'Underfitting (degree 1)', good: 'Just Right (degree 3)', over: 'Overfitting (degree 10)' };
+  const lcol = { under: '#4f9eff', good: '#4fffb0', over: '#ff6b6b' };
+  ctx.fillStyle = lcol[currentFit]; ctx.font = 'bold 13px Segoe UI'; ctx.textAlign = 'left';
+  ctx.fillText(labels[currentFit], pad + 8, pad + 20);
+}
+
+function showFit(type) {
+  currentFit = type;
+  document.getElementById('fit-desc').textContent = fitDescs[type];
+  ['under', 'good', 'over'].forEach(t => {
+    const btn = document.getElementById('btn-' + t);
+    btn.classList.toggle('active', t === type);
+  });
+  drawBigPicture();
+}
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 2: POLYNOMIAL REGRESSION
+// ══════════════════════════════════════════════════════════════
+
+let polyDegree = 3;
+
+function updateDegree(v) {
+  polyDegree = parseInt(v);
+  document.getElementById('deg-val').textContent = v;
+  document.getElementById('leg-deg').textContent = v;
+  const descs = ['', 'degree 1 — straight line (underfitting for curved data)',
+    'degree 2 — parabola (one bend)',
+    'degree 3 — good for smooth curves',
+    'degree 4 — more flexibility',
+    'degree 5 — starting to get flexible',
+    'degree 6 — watch the ends!',
+    'degree 7 — extrapolation is dangerous now',
+    'degree 8 — severe overfitting at edges!'];
+  document.getElementById('poly-desc').textContent = descs[polyDegree] || `degree ${polyDegree}`;
+  drawPolyCanvas();
+}
+
+function drawPolyCanvas() {
+  const canvas = document.getElementById('canvas-poly');
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.offsetWidth || 840;
+  const H = 300;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const { xs, ys } = genDataPoly(99);
+  const pad = 45;
+
+  // Training range: 0.5 to 7.5
+  const trainMin = 0.5, trainMax = 7.5;
+  const extraLeft = -0.8, extraRight = 9.0;
+  const xMin = extraLeft, xMax = extraRight;
+  const yMin = -1.5, yMax = 4.0;
+  const m = makeMapper(xMin, xMax, yMin, yMax, W, H, pad);
+
+  ctx.fillStyle = '#0a0a18'; ctx.fillRect(0, 0, W, H);
+
+  // Shade extrapolation zones
+  const trainMinPx = m.toX(trainMin), trainMaxPx = m.toX(trainMax);
+  ctx.fillStyle = '#ff6b6b0a';
+  ctx.fillRect(pad, pad, trainMinPx - pad, H - 2 * pad);
+  ctx.fillRect(trainMaxPx, pad, W - pad - trainMaxPx, H - 2 * pad);
+
+  drawAxes(ctx, m, 'x', 'y');
+
+  // Dashed vertical lines marking training range
+  ctx.strokeStyle = '#ff6b6b55'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(trainMinPx, pad); ctx.lineTo(trainMinPx, H - pad); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(trainMaxPx, pad); ctx.lineTo(trainMaxPx, H - pad); ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = '#ff6b6b55'; ctx.font = '10px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText('← extrapolation', pad + (trainMinPx - pad) / 2, pad + 14);
+  ctx.fillText('extrapolation →', trainMaxPx + (W - pad - trainMaxPx) / 2, pad + 14);
+
+  const coeffs = polyFit(xs, ys, polyDegree);
+  const testXs = linspace(extraLeft, extraRight, 400);
+  const fitYs = testXs.map(x => polyEval(coeffs, x));
+  // clip for display
+  const clipped = fitYs.map(y => Math.max(yMin - 2, Math.min(yMax + 2, y)));
+
+  // Draw inside training range in blue, outside in red
+  const insideXs = [], insideYs = [], outsideXsL = [], outsideYsL = [], outsideXsR = [], outsideYsR = [];
+  testXs.forEach((x, i) => {
+    if (x < trainMin) { outsideXsL.push(x); outsideYsL.push(clipped[i]); }
+    else if (x > trainMax) { outsideXsR.push(x); outsideYsR.push(clipped[i]); }
+    else { insideXs.push(x); insideYs.push(clipped[i]); }
+  });
+
+  drawLine(ctx, insideXs, insideYs, m, '#4f9eff', 2.5);
+  drawLine(ctx, outsideXsL, outsideYsL, m, '#ff6b6b', 2, [6, 4]);
+  drawLine(ctx, outsideXsR, outsideYsR, m, '#ff6b6b', 2, [6, 4]);
+
+  drawPoints(ctx, xs, ys, m, '#aaaaff', 5);
+
+  // degree label
+  ctx.fillStyle = '#4f9eff88'; ctx.font = '12px Segoe UI'; ctx.textAlign = 'right';
+  ctx.fillText(`degree = ${polyDegree}`, W - pad - 6, pad + 16);
+}
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 3: GPR
+// ══════════════════════════════════════════════════════════════
+
+let gprSeed = 55;
+
+function regenerateGPR() { gprSeed = Math.floor(Math.random() * 10000); updateGPR(); }
+
+// Draw prior samples
+function drawPriorPosterior() {
+  // Prior canvas
+  {
+    const canvas = document.getElementById('canvas-prior');
+    const dpr = window.devicePixelRatio || 1;
+    const cW = canvas.offsetWidth || 390;
+    const cH = 220;
+    canvas.width = cW * dpr; canvas.height = cH * dpr;
+    canvas.style.width = cW + 'px'; canvas.style.height = cH + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = '#0a0a18'; ctx.fillRect(0, 0, cW, cH);
+
+    const pad = 30;
+    const m = makeMapper(0, 10, -3, 3, cW, cH, pad);
+    drawAxes(ctx, m, 'x', 'f(x)');
+
+    // Draw random prior samples from RBF GP
+    const ls = 2.5, sv = 1.0;
+    const testXs = linspace(0, 10, 80);
+
+    // Sample using Cholesky of prior covariance
+    for (let s = 0; s < 12; s++) {
+      const rand = seededRand(s * 37 + 1);
+      const K = buildKernelMatrix(testXs, testXs, ls, sv);
+      // Add jitter
+      K.forEach((row, i) => row[i] += 1e-6);
+      const L = choleskyDecomp(K);
+      const z = testXs.map(() => {
+        let u, v;
+        do { u = rand() * 2 - 1; v = rand() * 2 - 1; } while (u * u + v * v >= 1);
+        return u * Math.sqrt(-2 * Math.log(u * u + v * v + 1e-10));
+      });
+      const sample = vecMul(L, z);
+      ctx.strokeStyle = `hsla(${220 + s * 12},70%,65%,0.35)`;
+      ctx.lineWidth = 1.5; ctx.setLineDash([]);
+      ctx.beginPath();
+      testXs.forEach((x, i) => {
+        const px = m.toX(x), py = m.toY(sample[i]);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#a0a0cc'; ctx.font = '11px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('Many random curves from prior', cW / 2, cH - 8);
+  }
+
+  // Posterior canvas
+  {
+    const canvas = document.getElementById('canvas-posterior');
+    const dpr = window.devicePixelRatio || 1;
+    const cW = canvas.offsetWidth || 390;
+    const cH = 220;
+    canvas.width = cW * dpr; canvas.height = cH * dpr;
+    canvas.style.width = cW + 'px'; canvas.style.height = cH + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = '#0a0a18'; ctx.fillRect(0, 0, cW, cH);
+
+    const pad = 30;
+    const trainX = [1.5, 3, 5, 7, 8.5];
+    const trainY = [0.8, -0.5, 1.2, -0.3, 0.9];
+    const ls = 2.5, sv = 1.0, nv = 0.05;
+    const testXs = linspace(0, 10, 80);
+    const m = makeMapper(0, 10, -3, 3, cW, cH, pad);
+    drawAxes(ctx, m, 'x', 'f(x)');
+
+    // Posterior samples via posterior mean + L * z
+    const Kxx = buildKernelMatrix(trainX, trainX, ls, sv);
+    const Kn = Kxx.map((row, i) => row.map((v, j) => i === j ? v + nv : v));
+    const Kss = buildKernelMatrix(testXs, testXs, ls, sv);
+    Kss.forEach((row, i) => row[i] += 1e-6);
+    const Ks = buildKernelMatrix(testXs, trainX, ls, sv);
+    const L_n = choleskyDecomp(Kn);
+    const alpha = cholSolve(L_n, trainY);
+    const mu = Ks.map(row => row.reduce((s, v, j) => s + v * alpha[j], 0));
+    // posterior cov = Kss - Ks Kn^-1 Ks^T
+    const KsKninv = Ks.map(row => cholSolve(L_n, row));
+    const postCov = Kss.map((row, i) =>
+      row.map((v, j) => v - KsKninv[i].reduce((s, val, k) => s + val * Ks[j][k], 0))
+    );
+    postCov.forEach((row, i) => row[i] = Math.max(row[i], 1e-8));
+    const Lpost = choleskyDecomp(postCov);
+
+    for (let s = 0; s < 12; s++) {
+      const rand = seededRand(s * 53 + 9);
+      const z = testXs.map(() => {
+        const u = rand(), v = rand();
+        return Math.sqrt(-2 * Math.log(Math.max(u, 1e-10))) * Math.cos(2 * Math.PI * v);
+      });
+      const sample = vecMul(Lpost, z).map((v, i) => v + mu[i]);
+      ctx.strokeStyle = `hsla(${0 + s * 10},70%,65%,0.35)`;
+      ctx.lineWidth = 1.5; ctx.setLineDash([]);
+      ctx.beginPath();
+      testXs.forEach((x, i) => {
+        const py = m.toY(Math.max(-3.5, Math.min(3.5, sample[i])));
+        if (i === 0) ctx.moveTo(m.toX(x), py); else ctx.lineTo(m.toX(x), py);
+      });
+      ctx.stroke();
+    }
+
+    // Draw mean
+    ctx.strokeStyle = '#ffffff88'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    testXs.forEach((x, i) => {
+      const py = m.toY(mu[i]);
+      if (i === 0) ctx.moveTo(m.toX(x), py); else ctx.lineTo(m.toX(x), py);
+    });
+    ctx.stroke(); ctx.setLineDash([]);
+
+    // Draw data points
+    trainX.forEach((x, i) => {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(m.toX(x), m.toY(trainY[i]), 5, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = '#a0a0cc'; ctx.font = '11px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('Curves constrained near data points', cW / 2, cH - 8);
+  }
+}
+
+function updateGPR() {
+  const noiseVal = parseInt(document.getElementById('noise-slider').value);
+  const lsVal = parseInt(document.getElementById('ls-slider').value);
+  drawGPRCanvas('canvas-gpr', gprSeed, noiseVal * 0.06, lsVal * 0.25, 840, 300, true);
+}
+
+function drawGPRCanvas(canvasId, seed, noiseStd, ls, defW, defH, showGap) {
+  const canvas = document.getElementById(canvasId);
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.offsetWidth || defW;
+  const H = defH;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#0a0a18'; ctx.fillRect(0, 0, W, H);
+
+  const { xs, ys } = genDataGPR(seed, noiseStd);
+  const pad = 45;
+  const xMin = -0.2, xMax = 10.2, yMin = -2.8, yMax = 2.8;
+  const m = makeMapper(xMin, xMax, yMin, yMax, W, H, pad);
+
+  // Shade data gap
+  if (showGap) {
+    ctx.fillStyle = '#ffffff06';
+    ctx.fillRect(m.toX(3.6), pad, m.toX(6.4) - m.toX(3.6), H - 2 * pad);
+    ctx.fillStyle = '#ffffff18'; ctx.font = '10px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('data gap', m.toX(5), pad + 14);
+  }
+
+  drawAxes(ctx, m, 'x', 'f(x)');
+
+  const sv = 1.0, nv = Math.max(noiseStd * noiseStd, 0.01);
+  const testXs = linspace(-0.2, 10.2, 250);
+  const { mu, sigma } = gpPredict(xs, ys, testXs, ls, sv, nv);
+
+  // ±2σ band
+  ctx.fillStyle = '#ff6b6b22';
+  ctx.beginPath();
+  testXs.forEach((x, i) => {
+    const px = m.toX(x), py = m.toY(mu[i] + 2 * sigma[i]);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  for (let i = testXs.length - 1; i >= 0; i--) {
+    ctx.lineTo(m.toX(testXs[i]), m.toY(mu[i] - 2 * sigma[i]));
+  }
+  ctx.closePath(); ctx.fill();
+
+  // ±1σ band
+  ctx.fillStyle = '#ff6b6b44';
+  ctx.beginPath();
+  testXs.forEach((x, i) => {
+    const px = m.toX(x), py = m.toY(mu[i] + sigma[i]);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  for (let i = testXs.length - 1; i >= 0; i--) {
+    ctx.lineTo(m.toX(testXs[i]), m.toY(mu[i] - sigma[i]));
+  }
+  ctx.closePath(); ctx.fill();
+
+  // mean line
+  drawLine(ctx, testXs, mu, m, '#ff6b6b', 2.5);
+
+  // data points
+  drawPoints(ctx, xs, ys, m, '#ffffff', 5);
+
+  // sigma labels
+  if (showGap) {
+    const gapI = Math.round(testXs.length * 0.5);
+    const gx = m.toX(testXs[gapI]), gy1 = m.toY(mu[gapI] + sigma[gapI]), gy2 = m.toY(mu[gapI] - sigma[gapI]);
+    ctx.strokeStyle = '#ff6b6b88'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]);
+    ctx.beginPath(); ctx.moveTo(gx, gy1); ctx.lineTo(gx, gy2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#ff6b6baa'; ctx.font = '10px Segoe UI'; ctx.textAlign = 'left';
+    ctx.fillText('wide σ here', gx + 4, (gy1 + gy2) / 2 + 4);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 4: COMPARISON
+// ══════════════════════════════════════════════════════════════
+
+let cmpSeed = 200, cmpDeg = 4;
+
+function regenerateComparison() {
+  cmpSeed = Math.floor(Math.random() * 10000);
+  updateComparison();
+}
+
+function updateComparison() {
+  cmpDeg = parseInt(document.getElementById('cmp-deg').value);
+  document.getElementById('cmp-deg-val').textContent = cmpDeg;
+  drawComparisonCanvas();
+}
+
+function drawComparisonCanvas() {
+  const canvas = document.getElementById('canvas-compare');
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.offsetWidth || 840;
+  const H = 340;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#0a0a18'; ctx.fillRect(0, 0, W, H);
+
+  const { xs, ys } = genDataGPR(cmpSeed, 0.25);
+  const pad = 45;
+  const xMin = -0.2, xMax = 10.2, yMin = -2.8, yMax = 2.8;
+
+  // Left half: PR
+  const halfW = W / 2 - 4;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, halfW, H); ctx.clip();
+  const mL = makeMapper(xMin, xMax, yMin, yMax, halfW, H, pad);
+  drawAxes(ctx, mL, 'x (PR)', 'y');
+  ctx.fillStyle = '#4f9eff22'; ctx.font = '12px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillStyle = '#4f9eff'; ctx.fillText('Polynomial Regression', halfW / 2, pad - 10);
+
+  const coeffs = polyFit(xs, ys, cmpDeg);
+  const testXs = linspace(xMin, xMax, 300);
+  const prYs = testXs.map(x => Math.max(yMin - 1, Math.min(yMax + 1, polyEval(coeffs, x))));
+  drawLine(ctx, testXs, prYs, mL, '#4f9eff', 2.5);
+  drawPoints(ctx, xs, ys, mL, '#ffffff', 4);
+
+  // Data gap marker
+  ctx.fillStyle = '#ffffff10';
+  ctx.fillRect(mL.toX(3.6), pad, mL.toX(6.4) - mL.toX(3.6), H - 2 * pad);
+  ctx.fillStyle = '#ffffff33'; ctx.font = '10px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText('gap', mL.toX(5), pad + 14);
+  ctx.fillStyle = '#4f9eff66'; ctx.font = '10px Segoe UI';
+  ctx.fillText('(no uncertainty shown)', mL.toX(5), H - pad - 6);
+
+  ctx.restore();
+
+  // Divider
+  ctx.strokeStyle = '#2a2a4a'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke();
+
+  // Right half: GPR
+  ctx.save(); ctx.beginPath(); ctx.rect(W / 2 + 4, 0, halfW, H); ctx.clip();
+  const offsetX = W / 2 + 4;
+  ctx.translate(offsetX, 0);
+  const mR = makeMapper(xMin, xMax, yMin, yMax, halfW, H, pad);
+  drawAxes(ctx, mR, 'x (GPR)', '');
+  ctx.fillStyle = '#ff6b6b'; ctx.font = '12px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText('Gaussian Process Regression', halfW / 2, pad - 10);
+
+  const sv = 1.0, nv = 0.07, ls = 3.0;
+  const { mu, sigma } = gpPredict(xs, ys, testXs, ls, sv, nv);
+
+  ctx.fillStyle = '#ff6b6b22';
+  ctx.beginPath();
+  testXs.forEach((x, i) => {
+    const px = mR.toX(x), py = mR.toY(mu[i] + 2 * sigma[i]);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  for (let i = testXs.length - 1; i >= 0; i--)
+    ctx.lineTo(mR.toX(testXs[i]), mR.toY(mu[i] - 2 * sigma[i]));
+  ctx.closePath(); ctx.fill();
+
+  ctx.fillStyle = '#ff6b6b44';
+  ctx.beginPath();
+  testXs.forEach((x, i) => {
+    const px = mR.toX(x), py = mR.toY(mu[i] + sigma[i]);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  for (let i = testXs.length - 1; i >= 0; i--)
+    ctx.lineTo(mR.toX(testXs[i]), mR.toY(mu[i] - sigma[i]));
+  ctx.closePath(); ctx.fill();
+
+  drawLine(ctx, testXs, mu, mR, '#ff6b6b', 2.5);
+  drawPoints(ctx, xs, ys, mR, '#ffffff', 4);
+
+  ctx.fillStyle = '#ffffff10';
+  ctx.fillRect(mR.toX(3.6), pad, mR.toX(6.4) - mR.toX(3.6), H - 2 * pad);
+  ctx.fillStyle = '#ff6b6b66'; ctx.font = '10px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText('uncertainty widens in gap ↕', mR.toX(5), H - pad - 6);
+
+  ctx.restore();
+}
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 5: SOH CANVAS
+// ══════════════════════════════════════════════════════════════
+
+function drawSOHCanvas() {
+  const canvas = document.getElementById('canvas-soh');
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.offsetWidth || 840;
+  const H = 300;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#0a0a18'; ctx.fillRect(0, 0, W, H);
+
+  const { xs, ys } = genDataSOH(42);
+  const pad = 50;
+  const xMin = 0, xMax = 1000, yMin = 55, yMax = 105;
+  const m = makeMapper(xMin, xMax, yMin, yMax, W, H, pad);
+  drawAxes(ctx, m, 'Cycle Number', 'SOH (%)');
+
+  // EOL line
+  ctx.strokeStyle = '#ff6b6b33'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+  const eolY = m.toY(80);
+  ctx.beginPath(); ctx.moveTo(pad, eolY); ctx.lineTo(W - pad, eolY); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#ff6b6b66'; ctx.font = '10px Segoe UI'; ctx.textAlign = 'right';
+  ctx.fillText('End-of-Life threshold (80%)', W - pad - 4, eolY - 4);
+
+  const ls = 220, sv = 100, nv = 16;
+  const testXs = linspace(0, 1000, 300);
+  const { mu, sigma } = gpPredict(xs, ys, testXs, ls, sv, nv);
+
+  // ±2σ
+  ctx.fillStyle = '#ff6b6b18';
+  ctx.beginPath();
+  testXs.forEach((x, i) => {
+    const px = m.toX(x), py = m.toY(Math.min(yMax + 2, mu[i] + 2 * sigma[i]));
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  for (let i = testXs.length - 1; i >= 0; i--)
+    ctx.lineTo(m.toX(testXs[i]), m.toY(Math.max(yMin - 2, mu[i] - 2 * sigma[i])));
+  ctx.closePath(); ctx.fill();
+
+  // ±1σ
+  ctx.fillStyle = '#ff6b6b33';
+  ctx.beginPath();
+  testXs.forEach((x, i) => {
+    const px = m.toX(x), py = m.toY(Math.min(yMax + 2, mu[i] + sigma[i]));
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  for (let i = testXs.length - 1; i >= 0; i--)
+    ctx.lineTo(m.toX(testXs[i]), m.toY(Math.max(yMin - 2, mu[i] - sigma[i])));
+  ctx.closePath(); ctx.fill();
+
+  drawLine(ctx, testXs, mu, m, '#ff6b6b', 2.5);
+  drawPoints(ctx, xs, ys, m, '#ffffff', 5);
+
+  // Annotation: future prediction
+  const futurePt = 950;
+  const futI = testXs.findIndex(x => x >= futurePt);
+  if (futI > 0) {
+    const fx = m.toX(futurePt), fy = m.toY(mu[futI]);
+    ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(fx, fy - sigma[futI] * (m.H - 2 * m.pad) / (yMax - yMin));
+    ctx.lineTo(fx, fy + sigma[futI] * (m.H - 2 * m.pad) / (yMax - yMin));
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#ffffffcc'; ctx.font = 'bold 11px Segoe UI'; ctx.textAlign = 'left';
+    ctx.fillText(`Future: ${mu[futI].toFixed(1)}% ± ${(2*sigma[futI]).toFixed(1)}%`, fx + 5, fy - 14);
+  }
+
+  ctx.fillStyle = '#4f9eff'; ctx.font = '12px Segoe UI'; ctx.textAlign = 'left';
+  ctx.fillText('Battery SOH over cycles — GPR predicts degradation with uncertainty', pad + 5, pad + 16);
+}
+
+// ══════════════════════════════════════════════════════════════
+// INIT & RESIZE
+// ══════════════════════════════════════════════════════════════
+
+function initAll() {
+  drawBigPicture();
+  drawPolyCanvas();
+  drawPriorPosterior();
+  updateGPR();
+  updateComparison();
+  drawSOHCanvas();
+}
+
+window.addEventListener('load', () => {
+  setTimeout(initAll, 50); // let layout settle
+});
+
+window.addEventListener('resize', () => {
+  clearTimeout(window._resizeTimer);
+  window._resizeTimer = setTimeout(initAll, 120);
+});
+</script>
+</body>
+</html>

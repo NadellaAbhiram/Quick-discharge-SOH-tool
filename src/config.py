@@ -1,0 +1,262 @@
+"""
+config.py — Pack specifications, constants, and Azure settings for Battery SOH Estimator.
+
+P42A 6s3p configuration with empirical reference table and IDW weights.
+"""
+
+# ─── Pack Specification ────────────────────────────────────────────────────
+
+PACK_NAME = "Molicel P42A 6s3p"
+DESIGN_CAP_mAh = 12600  # 6s × 3p × 4,200 mAh/cell (nominal)
+N_SERIES = 6
+N_PARALLEL = 3
+NOMINAL_CELL_V = 3.6
+CHARGE_CUTOFF_V_CELL = 4.2
+DISCHARGE_CUTOFF_V_CELL = 2.5
+CUTOFF_V_CELL = DISCHARGE_CUTOFF_V_CELL  # 2.5 V/cell minimum
+
+# Cell voltage columns in CSV (case-sensitive)
+CELL_COLS = ["CellVolt1", "CellVolt2", "CellVolt3", "CellVolt4", "CellVolt5", "CellVolt6"]
+
+# Optional ambient / cell temperature column.
+# Add a column with this exact name to the BMS discharge log to enable
+# temperature-aware R_dc normalisation (selects 5 / 25 / 40 °C table).
+# Unit must be °C.  Column is optional — falls back to 25 °C if absent.
+# Accepted aliases (first match wins, checked in this order):
+TEMP_COL         = "AuxTemp"          # canonical name expected in Format-A logs
+TEMP_COL_ALIASES = [                  # also accepted; csv_parser renames to TEMP_COL
+    "AuxTemp",
+    "Temp_C",
+    "Temperature",
+    "CellTemp",
+    "Aux_Temperature",
+]
+TEMP_VALID_RANGE = (-20.0, 70.0)      # °C — readings outside this are ignored
+
+# ─── Surge Measurement Parameters ──────────────────────────────────────────
+
+SURGE_SKIP = 2      # Skip first 2 transient samples
+SURGE_AVG = 5       # Average next 5 samples (indices 2-6)
+
+# ─── P42A Datasheet Discharge Curves (per cell, V vs mAh) ─────────────────
+# Digitised from Molicel INR21700-P42A-V3 datasheet discharge rate chart.
+# Conditions: CC-CV charge 4.2A/4.2V/50mA, discharge cut-off 2.5V, 23°C.
+# Format: (Q_discharged_mAh, V_cell) — ascending Q order.
+# Total capacity at each rate (endpoint at 2.5V):
+#   0.84A → ~4200 mAh    4.2A → ~4150 mAh
+#   10A   → ~4100 mAh   20A  → ~4050 mAh   30A → ~3900 mAh
+
+P42A_DISCHARGE_0_84A = [
+    (0,    4.170), (200,  4.150), (400,  4.120), (600,  4.100),
+    (800,  4.080), (1000, 4.050), (1200, 4.025), (1400, 3.995),
+    (1600, 3.970), (1800, 3.940), (2000, 3.910), (2200, 3.885),
+    (2400, 3.860), (2600, 3.835), (2800, 3.810), (3000, 3.775),
+    (3200, 3.730), (3400, 3.665), (3600, 3.570), (3700, 3.475),
+    (3800, 3.365), (3900, 3.215), (4000, 3.040), (4100, 2.780),
+    (4200, 2.500),
+]
+
+P42A_DISCHARGE_4_2A = [
+    (0,    4.100), (400,  4.060), (800,  4.020), (1200, 3.970),
+    (1600, 3.925), (2000, 3.870), (2400, 3.820), (2800, 3.775),
+    (3200, 3.715), (3600, 3.560), (3800, 3.420), (3900, 3.215),
+    (4000, 2.980), (4100, 2.680), (4150, 2.500),
+]
+
+P42A_DISCHARGE_10A = [
+    (0,    3.990), (400,  3.970), (800,  3.930), (1200, 3.880),
+    (1600, 3.840), (2000, 3.790), (2400, 3.740), (2800, 3.695),
+    (3200, 3.635), (3600, 3.490), (3700, 3.370), (3800, 3.210),
+    (3900, 2.990), (4000, 2.740), (4100, 2.500),
+]
+
+P42A_DISCHARGE_20A = [
+    (0,    3.760), (400,  3.735), (800,  3.695), (1200, 3.650),
+    (1600, 3.610), (2000, 3.570), (2400, 3.520), (2800, 3.480),
+    (3200, 3.415), (3600, 3.270), (3700, 3.140), (3800, 2.990),
+    (3900, 2.790), (4000, 2.555), (4050, 2.500),
+]
+
+P42A_DISCHARGE_30A = [
+    (0,    3.620), (400,  3.600), (800,  3.565), (1200, 3.525),
+    (1600, 3.490), (2000, 3.450), (2400, 3.400), (2800, 3.365),
+    (3200, 3.295), (3600, 3.145), (3700, 2.990), (3800, 2.790),
+    (3850, 2.650), (3900, 2.500),
+]
+
+# All discharge curves keyed by current (A) for rate-lookup
+P42A_DISCHARGE_CURVES = {
+    0.84: P42A_DISCHARGE_0_84A,
+    4.2:  P42A_DISCHARGE_4_2A,
+    10.0: P42A_DISCHARGE_10A,
+    20.0: P42A_DISCHARGE_20A,
+    30.0: P42A_DISCHARGE_30A,
+}
+
+# ─── P42A OCV-SOC Lookup Table (per cell, V) ──────────────────────────────
+# Derived from 0.84A (0.2C) discharge curve + 15 mV IR correction
+# (R_dc_new ≈ 18 mΩ, I=0.84A → V_drop = 15 mV added back to get OCV).
+# Cross-checked against Molicel P42A characterisation data.
+# Format: (OCV_V, SOC_fraction) — descending OCV order.
+
+P42A_OCV_SOC = [
+    (4.200, 1.000), (4.168, 0.952), (4.140, 0.905), (4.115, 0.857),
+    (4.095, 0.810), (4.068, 0.762), (4.042, 0.714), (4.012, 0.667),
+    (3.985, 0.619), (3.957, 0.571), (3.928, 0.524), (3.900, 0.476),
+    (3.875, 0.429), (3.850, 0.381), (3.828, 0.333), (3.793, 0.286),
+    (3.748, 0.238), (3.683, 0.190), (3.588, 0.143), (3.493, 0.095),
+    (3.383, 0.071), (3.233, 0.048), (3.058, 0.024),
+    # Steep tail — P42A drops sharply below 3.0 V
+    (2.800, 0.010),
+    (2.600, 0.003),
+    (2.500, 0.000),
+]
+
+# ─── P42A R_dc SOC Normalisation Table ────────────────────────────────────
+# Source: Stanford University / OSF dataset (osf.io/9ceav)
+#   "High-power lithium-ion battery characterization dataset for
+#    stochastic battery modeling"
+#   Phase-2 HCGT (High-Current Galvanostatic Test) pulse experiments.
+#   12 fresh P42A cells × 3 temperatures (5/25/40°C) × ~39 SOC×current
+#   combinations = 468 measurements per temperature (1 404 total).
+#   Extraction script: hcgt_rdc_analysis.py (see SOH Tool root).
+#   R_dc computed from voltage step at each discharge-pulse onset:
+#     R_dc = (V_OCV_pre_pulse - V_pulse_first_sample) / |I_pulse|
+#   (Arbin's built-in "Internal Resistance(Ohm)" column was entirely NaN.)
+#
+# Reference SOC: 50%.  Factor definition:
+#   factor(SOC, T) = R_dc_fresh(50 % SOC, T) / R_dc_fresh(SOC, T)
+#   R_dc_norm      = R_dc_measured * factor(SOC_measured, T)
+#
+# Applying the factor converts any measurement to its 50%-SOC equivalent so
+# the GPR sees a feature that is independent of starting SOC.
+#
+# SOC-dependence shape is assumed constant across ageing — supported by
+# electrochemical theory (SEI/lithium-plating resistance scales uniformly
+# while retaining the same SOC-kinetics profile).
+#
+# Verified reference R_dc at 50% SOC (mean over SOC 44-56% window, N~70/temp):
+#   5 C  ->  19.37 mOhm  (reference for 5 C factors below)
+#   25 C ->  13.51 mOhm  (reference for 25 C factors below)
+#   40 C ->  11.29 mOhm  (reference for 40 C factors below)
+#
+# Format per temperature key: [(SOC_pct, factor), ...] — ascending SOC order.
+
+P42A_RDC_SOC_NORM: dict[int, list[tuple[float, float]]] = {
+    # ── 5°C — cold operation ──────────────────────────────────────────────
+    # Note: ≥90% SOC shows a large R_dc peak at 5°C (SEI kinetics slow when
+    # cold + fully lithiated); factor 0.825 at SOC=95% is from N=130 pulses
+    # in 90-100% bins and is physically expected.
+    # SOC=14% factor CORRECTED from previous 1.005 (incorrect) to 0.970
+    # based on direct measurement from 33 pulses at 12-20% SOC at 5°C.
+    5: [
+        ( 2,  0.909),  # N=37,  R_dc=21.31 mOhm
+        (14,  0.970),  # N=33,  R_dc=19.98 mOhm  (corrected — was 1.005)
+        (30,  0.987),  # N=64,  R_dc=19.63 mOhm
+        (46,  0.996),  # interpolated between 30% and 62%
+        (50,  1.000),  # reference — 19.37 mOhm at 50% SOC
+        (62,  0.994),  # N=71,  R_dc=19.49 mOhm  (corrected — was 1.005)
+        (78,  0.974),  # N=67,  R_dc=19.89 mOhm
+        (95,  0.825),  # N=130, R_dc=23.50 mOhm  (large SEI peak at cold+full)
+    ],
+    # ── 25°C — nominal operation ──────────────────────────────────────────
+    25: [
+        ( 2,  0.912),  # N=60,  R_dc=14.89 mOhm
+        (14,  0.965),  # N=48,  R_dc=14.08 mOhm
+        (30,  0.995),  # N=72,  R_dc=13.65 mOhm
+        (46,  1.000),  # interpolated — near-flat plateau
+        (50,  1.000),  # reference — 13.51 mOhm at 50% SOC
+        (62,  0.997),  # N=72,  R_dc=13.62 mOhm
+        (78,  0.983),  # N=72,  R_dc=13.82 mOhm
+        (95,  0.921),  # N=72,  R_dc=14.75 mOhm
+    ],
+    # ── 40°C — hot operation ──────────────────────────────────────────────
+    40: [
+        ( 2,  0.938),  # N=60,  R_dc=12.04 mOhm
+        (14,  0.976),  # N=48,  R_dc=11.58 mOhm
+        (30,  0.994),  # N=72,  R_dc=11.36 mOhm
+        (46,  1.000),  # interpolated — near-flat plateau
+        (50,  1.000),  # reference — 11.29 mOhm at 50% SOC
+        (62,  0.997),  # N=72,  R_dc=11.33 mOhm
+        (78,  0.986),  # N=72,  R_dc=11.45 mOhm
+        (95,  0.940),  # N=72,  R_dc=12.02 mOhm
+    ],
+}
+
+# ─── GPR Training Data ───────────────────────────────────────────────────
+# 8 real P42A 6s3p full-discharge tests (Coulomb counting, 2.5 V/cell cutoff).
+#
+# R_dc_norm: each raw R_dc corrected to its 50 %-SOC equivalent using the
+#   P42A_RDC_SOC_NORM table at 25°C (training packs were measured at room T).
+#   This removes the SOC bias so the GPR feature tracks SOH only.
+#
+# How R_dc_norm was computed for each training point (25°C table):
+#   SOC 77.1 % → factor 0.978  →  95.0 × 0.978 = 92.9 mΩ
+#   SOC 87.4 % → factor 0.942  →  54.0 × 0.942 = 50.9 mΩ
+#   SOC 85.9 % → factor 0.947  →  48.0 × 0.947 = 45.5 mΩ
+#   SOC 87.3 % → factor 0.942  →  55.8 × 0.942 = 52.6 mΩ
+#   SOC 89.7 % → factor 0.933  →  61.9 × 0.933 = 57.8 mΩ
+#   SOC 85.4 % → factor 0.949  →  85.5 × 0.949 = 81.1 mΩ
+#   SOC 97.1 % → factor 0.905* →  30.2 × 0.905 = 27.3 mΩ   (* extrapolated)
+#   SOC 90.1 % → factor 0.931  →  66.5 × 0.931 = 61.9 mΩ
+
+GPR_TRAINING_DATA = [
+    # R_dc(mΩ)  SOC(%)  SOH(%)   R_dc_norm(mΩ) — feature used by GPR
+    {"R_dc": 95.0, "SOC": 77.1, "SOH": 71.0, "R_dc_norm": 92.9},
+    {"R_dc": 54.0, "SOC": 87.4, "SOH": 81.5, "R_dc_norm": 50.9},
+    {"R_dc": 48.0, "SOC": 85.9, "SOH": 78.1, "R_dc_norm": 45.5},
+    {"R_dc": 55.8, "SOC": 87.3, "SOH": 86.8, "R_dc_norm": 52.6},
+    {"R_dc": 61.9, "SOC": 89.7, "SOH": 87.5, "R_dc_norm": 57.8},
+    {"R_dc": 85.5, "SOC": 85.4, "SOH": 79.0, "R_dc_norm": 81.1},
+    {"R_dc": 30.2, "SOC": 97.1, "SOH": 91.7, "R_dc_norm": 27.3},
+    {"R_dc": 66.5, "SOC": 90.1, "SOH": 86.4, "R_dc_norm": 61.9},
+]
+
+# Legacy MLR coefficients — kept for reference, no longer used in estimation
+SOH_REGRESSION_COEFFS = {
+    "B0": 114.1753,
+    "B1": -1.1013,
+    "B2": -0.2530,
+    "B3":  0.011070,
+}
+
+# Training data range — used for out-of-range warnings
+# R_dc_norm range reflects the SOC-corrected feature space used by the GPR.
+SOH_TRAIN_RANGE = {
+    "R_dc":      (30.2,  95.0),   # raw measured R_dc (informational)
+    "R_dc_norm": (27.3,  92.9),   # SOC-normalised R_dc — GPR feature range
+    "SOC":       (77.1,  97.1),
+    "SOH":       (71.0,  91.7),
+}
+
+# ─── Azure / OneDrive Configuration ────────────────────────────────────────
+
+# Default Azure app client ID (users can override with their own in settings)
+DEFAULT_AZURE_CLIENT_ID = "YOUR_AZURE_CLIENT_ID_HERE"
+
+# Authority for MSAL
+AZURE_AUTHORITY = "https://login.microsoftonline.com/common"
+
+# Scopes required for Graph API
+GRAPH_SCOPES = ["Files.ReadWrite"]
+
+# Graph API base URL
+GRAPH_API_BASE = "https://graph.microsoft.com/v1.0"
+
+# Default OneDrive folder for uploads
+DEFAULT_ONEDRIVE_FOLDER = "BatterySOH"
+
+# ─── Application Settings ──────────────────────────────────────────────────
+
+APP_NAME = "Battery SOH Estimator"
+APP_VERSION = "1.0.0"
+CONFIG_DIR = "~/.battery_soh"
+CONFIG_FILE = "config.json"
+
+# Window parameters
+GUI_WIDTH = 900
+GUI_HEIGHT = 650
+THEME = "dark"  # "dark" or "light"
+
+# Default short-window duration for partial discharge analysis
+DEFAULT_WINDOW_SECONDS = 900  # 15 minutes

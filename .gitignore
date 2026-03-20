@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+*.so
+.Python
+env/
+venv/
+.env
+.venv
+pip-wheel-metadata/
+
+# Data files (large / sensitive)
+*.xlsx
+*.csv
+*.log
+Dataset_Molicell_P42A/
+Data collection/
+Tool  Testing data/
+__MACOSX/
+
+# Build artifacts
+*.exe
+*.spec
+build/
+dist/
+
+# Reports / generated output
+SOH_Report_*.pdf
+*.pdf
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Calibration databases (machine-specific)
+app/calibration_db.json

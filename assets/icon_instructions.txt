@@ -1,0 +1,20 @@
+Icon Setup Instructions
+=======================
+
+The app requires an icon.ico file for the executable.
+
+Option 1: Use an existing battery/power icon
+- Download from: https://www.flaticon.com/ (search "battery")
+- Convert PNG to ICO: https://convertio.co/png-ico/
+- Save as: assets/icon.ico
+
+Option 2: Create a simple icon
+- Use Paint or Photoshop to create a 256x256 image
+- Save as PNG
+- Convert to ICO using online tool above
+
+Option 3: Skip the icon (temporary)
+- Remove "--icon=assets/icon.ico" from build.bat
+- App will use default Python icon
+
+For now, place a valid icon.ico file in this directory to build the executable.
