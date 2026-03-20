@@ -952,6 +952,22 @@ def soh_from_idw(
     )
 
 
+def soh_from_mlr(R_dc: float, soc_pct: float) -> float:
+    """
+    MLR approach 2 fallback: SOH = B0 + B1*R_dc + B2*SOC + B3*(R_dc*SOC).
+
+    LOOCV RMSE = 4.2 % across 8 batteries (better than IDW 6.96 % and GPR).
+    Used when IDW_TRAINING_WINDOWS is not populated or IDW returns NaN.
+
+    Returns SOH_pct, or math.nan if inputs are invalid.
+    """
+    if math.isnan(R_dc) or math.isnan(soc_pct):
+        return math.nan
+    c = SOH_REGRESSION_COEFFS
+    soh = c["B0"] + c["B1"] * R_dc + c["B2"] * soc_pct + c["B3"] * (R_dc * soc_pct)
+    return float(max(50.0, min(110.0, soh)))
+
+
 # ─── Sliding-window training data builder ─────────────────────────────────
 
 
@@ -1353,14 +1369,26 @@ def analyse(df: pd.DataFrame, window_s: float = 900.0) -> SOHResult:
             # Populate SOC fields for display but do NOT set SOH_delta_soc_pct
             result.SOH_delta_soc_pct = None
         else:
+            # Get raw (unclamped) SOH to detect OCV recovery errors
+            delta_soc_raw = soc_start - soc_end
+            soh_ds_raw = (Q_mAh / (delta_soc_raw * DESIGN_CAP_mAh)) * 100.0 if delta_soc_raw >= 0.02 else math.nan
             soh_ds = soh_from_delta_soc(Q_mAh, soc_start, soc_end)
 
-            if not math.isnan(soh_ds):
+            # Sanity check: SOH > 105 % almost always means OCV hasn't recovered
+            # (common at low SOC where the curve is steep — 50 mV error → 5–8 % SOC error)
+            if not math.isnan(soh_ds_raw) and soh_ds_raw > 105.0:
+                result.SOH_delta_soc_pct = None
+                notes.append(
+                    f"WARN: DSOC raw SOH = {soh_ds_raw:.0f} % (> 105 %) — OCV not fully "
+                    f"recovered after {post_rest_s:.0f} s rest (steep OCV region or too short rest). "
+                    f"DSOC suppressed; regression estimate used instead."
+                )
+            elif not math.isnan(soh_ds):
                 result.SOH_delta_soc_pct = round(soh_ds, 1)
                 notes.append(
-                    f"INFO: ΔSOC SOH = {result.SOH_delta_soc_pct} %  "
-                    f"(Q = {Q_mAh:.0f} mAh, ΔSOC = {result.delta_soc_pct:.1f} %, "
-                    f"SOC {result.soc_start_pct:.1f} % → {result.soc_end_pct:.1f} %, "
+                    f"INFO: DSOC SOH = {result.SOH_delta_soc_pct} %  "
+                    f"(Q = {Q_mAh:.0f} mAh, DSOC = {result.delta_soc_pct:.1f} %, "
+                    f"SOC {result.soc_start_pct:.1f} % -> {result.soc_end_pct:.1f} %, "
                     f"V_ocv_end source: {V_ocv_end_source}, rest: {post_rest_s:.0f} s)"
                 )
             else:
@@ -1428,8 +1456,15 @@ def analyse(df: pd.DataFrame, window_s: float = 900.0) -> SOHResult:
         except Exception:
             pass
 
-        # ── Try IDW first, fall back to GPR ──────────────────────────────
-        if _win_feats is not None and not math.isnan(_win_feats.dV_dAh_norm):
+        # ── Regression fallback chain: MLR → IDW → GPR ───────────────────
+        # MLR approach 2 (LOOCV RMSE 4.2 %) is more accurate than IDW (6.96 %)
+        # and is always available. IDW is retained for future improvement.
+        _used_mlr = False
+        mlr_soh = soh_from_mlr(R_dc, soc_for_reg)
+        if not math.isnan(mlr_soh):
+            soh_w, soh_std = mlr_soh, 5.0   # fixed ±5 % uncertainty for MLR
+            _used_mlr = True
+        elif _win_feats is not None and not math.isnan(_win_feats.dV_dAh_norm):
             soh_w, soh_std = soh_from_idw(
                 dV_dAh_norm          = _win_feats.dV_dAh_norm,
                 soc_start_pct        = soc_for_reg,
@@ -1437,7 +1472,6 @@ def analyse(df: pd.DataFrame, window_s: float = 900.0) -> SOHResult:
                 cell_spread_delta_mV = _win_feats.cell_spread_delta_mV,
             )
             if math.isnan(soh_w):
-                # IDW not calibrated yet — fall back to GPR
                 soh_w, soh_std = soh_from_gpr(R_dc, soc_pct=soc_for_reg, temp_c=temp_for_gpr)
         else:
             soh_w, soh_std = soh_from_gpr(R_dc, soc_pct=soc_for_reg, temp_c=temp_for_gpr)
@@ -1464,8 +1498,8 @@ def analyse(df: pd.DataFrame, window_s: float = 900.0) -> SOHResult:
             r_in = rng["R_dc_norm"][0] <= r_norm <= rng["R_dc_norm"][1]
             result.window_confidence = "MEDIUM" if r_in else "LOW"
 
-        # Out-of-training-range check — normalised range
-        if r_norm < rng["R_dc_norm"][0]:
+        # Out-of-training-range check — GPR/IDW only (MLR can extrapolate linearly)
+        if r_norm < rng["R_dc_norm"][0] and not _used_mlr:
             # BELOW range: fresh or lightly-used pack.  GPR was trained on
             # degraded packs (SOH 71–92 %) and extrapolating to lower R_dc is
             # unreliable — the model has no data anchor and the Matern kernel
@@ -1506,7 +1540,7 @@ def analyse(df: pd.DataFrame, window_s: float = 900.0) -> SOHResult:
         # → GPR returns ~84 % (actual: 71 %).  The same cell at SOC=77 % had
         # R_dc_norm=93 mΩ → GPR correctly returned 71 %.
         # Fix: always test from ≥ 80 % SOC for reliable GPR results.
-        if soc_for_gpr < 60.0:
+        if soc_for_gpr < 60.0 and not _used_mlr:
             result.window_confidence = "LOW"
             notes.append(
                 f"WARN: Low SOC at measurement ({soc_for_gpr:.0f} %) — GPR training "

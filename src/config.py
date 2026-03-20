@@ -212,12 +212,14 @@ GPR_TRAINING_DATA = [
     {"R_dc": 66.5, "SOC": 90.1, "SOH": 86.4, "R_dc_norm": 61.9},
 ]
 
-# Legacy MLR coefficients — kept for reference, no longer used in estimation
+# MLR approach 2 coefficients: SOH = B0 + B1*R_dc + B2*SOC + B3*(R_dc*SOC)
+# Fitted on all 8 full-discharge datasets; LOOCV RMSE = 4.2 %
+# (calibrate2.py — approach 2 full-data fit)
 SOH_REGRESSION_COEFFS = {
-    "B0": 114.1753,
-    "B1": -1.1013,
-    "B2": -0.2530,
-    "B3":  0.011070,
+    "B0": 112.09,
+    "B1": -1.007,
+    "B2": -0.219,
+    "B3":  0.00971,
 }
 
 # Training data range — used for out-of-range warnings
