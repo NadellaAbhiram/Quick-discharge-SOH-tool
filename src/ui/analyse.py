@@ -309,23 +309,22 @@ class AnalyseTab(QWidget):
 
     def _display_results(self, r):
         """Display SOHResult in the results card."""
-        # Primary SOH selection:
-        # CC  — full discharge only, most accurate when available
-        # GPR — primary for partial/15-min logs; R_dc based, degradation-aware
-        # ΔSOC — cross-check only; unreliable for degraded cells on partial logs
-        #         because the new-cell OCV table overestimates ΔSOC for degraded packs
+        # Primary SOH selection priority:
+        # 1. CC (Coulomb Counting)  — full discharge only, gold standard
+        # 2. ΔSOC                   — validated ±1-2% when end OCV below plateau
+        # 3. IDW/GPR                — fallback when no post-discharge rest available
         primary_soh = None
         method = "—"
 
         if r.SOH_cc_pct is not None:
             primary_soh = r.SOH_cc_pct
             method = "Coulomb Counting"
-        elif r.SOH_window_pct is not None:
-            primary_soh = r.SOH_window_pct
-            method = "GPR (R_dc)"
         elif r.SOH_delta_soc_pct is not None:
             primary_soh = r.SOH_delta_soc_pct
             method = "ΔSOC"
+        elif r.SOH_window_pct is not None:
+            primary_soh = r.SOH_window_pct
+            method = "IDW (regression)"
 
         if primary_soh is not None:
             self.kpi_primary.set_value(f"{primary_soh:.1f}%", soh_color(primary_soh))
@@ -365,7 +364,10 @@ class AnalyseTab(QWidget):
         self._result_labels["surge"].setText(fmt(r.surge_mV, " mV", 0))
         self._result_labels["i_stable"].setText(fmt(r.I_stable_A, " A"))
         self._result_labels["imbalance"].setText(fmt(r.max_imbalance_mV, " mV", 0))
-        self._result_labels["confidence"].setText(r.window_confidence)
+        conf_text = r.window_confidence
+        if primary_soh == r.SOH_delta_soc_pct and r.SOH_delta_soc_pct is not None:
+            conf_text = "HIGH (ΔSOC)"
+        self._result_labels["confidence"].setText(conf_text)
 
         # ICA fields — only populated on full-discharge logs
         ica = getattr(r, "ica_result", None)
@@ -422,18 +424,18 @@ class AnalyseTab(QWidget):
             # Register new battery
             self.db.add_battery(bid)
 
-        # Determine primary SOH and method (GPR before ΔSOC for partial logs)
+        # Determine primary SOH and method (ΔSOC preferred over regression)
         primary_soh = None
         method = ""
         if r.SOH_cc_pct is not None:
             primary_soh = r.SOH_cc_pct
             method = "coulomb_counting"
-        elif r.SOH_window_pct is not None:
-            primary_soh = r.SOH_window_pct
-            method = "gpr"
         elif r.SOH_delta_soc_pct is not None:
             primary_soh = r.SOH_delta_soc_pct
             method = "delta_soc"
+        elif r.SOH_window_pct is not None:
+            primary_soh = r.SOH_window_pct
+            method = "idw_regression"
 
         csv_path = self.file_path_input.text().strip()
         result_dict = {

@@ -103,6 +103,11 @@ class WindowFeatures:
     delta_V_500_mV: float = math.nan  # (V_ocv_start - V@500mAh)*1000 --relative drop
     soc_start_pct:  float = math.nan  # estimated SOC at test start (%)
     confidence:     str = "LOW"   # "HIGH" / "MEDIUM" / "LOW"
+    # Cell imbalance features (mV) — populated when CELL_COLS present in segment
+    cell_spread_start_mV: float = math.nan  # max-min cell voltage at window start
+    cell_spread_end_mV:   float = math.nan  # max-min cell voltage at window end
+    cell_spread_delta_mV: float = math.nan  # spread_end - spread_start (positive = diverging)
+    weakest_cell_drop_mV: float = math.nan  # (min_cell_start - min_cell_end) mV
 
 
 @dataclass
@@ -724,6 +729,26 @@ def extract_window_features(
     else:
         confidence = "LOW"
 
+    # ── Cell imbalance features ────────────────────────────────────────────
+    cell_spread_start = math.nan
+    cell_spread_end   = math.nan
+    cell_spread_delta = math.nan
+    weakest_drop      = math.nan
+
+    cell_cols_present = [c for c in CELL_COLS if c in win.columns]
+    if len(cell_cols_present) == 6:
+        # Use the stable start index (same as voltage baseline above)
+        cells_start = win[cell_cols_present].iloc[stable_start].values.astype(float)
+        cells_end   = win[cell_cols_present].iloc[-1].values.astype(float)
+
+        spread_start_mv = float(np.max(cells_start) - np.min(cells_start))
+        spread_end_mv   = float(np.max(cells_end)   - np.min(cells_end))
+
+        cell_spread_start = spread_start_mv
+        cell_spread_end   = spread_end_mv
+        cell_spread_delta = spread_end_mv - spread_start_mv
+        weakest_drop      = float(np.min(cells_start) - np.min(cells_end))  # mV drop of weakest cell
+
     return WindowFeatures(
         V_ocv_start=V_ocv_cell,
         R_dc_cell_mOhm=R_dc_cell_mOhm,
@@ -736,6 +761,10 @@ def extract_window_features(
         delta_V_500_mV=delta_V_500,
         soc_start_pct=soc_start,
         confidence=confidence,
+        cell_spread_start_mV=cell_spread_start,
+        cell_spread_end_mV=cell_spread_end,
+        cell_spread_delta_mV=cell_spread_delta,
+        weakest_cell_drop_mV=weakest_drop,
     )
 
 
@@ -795,6 +824,239 @@ def soh_from_gpr(
     soh_mean  = float(max(50.0, min(110.0, mean[0])))
     soh_std   = float(std[0])
     return soh_mean, soh_std
+
+
+# ─── IDW Estimator (sliding-window training data) ──────────────────────────
+
+
+_idw_estimator = None   # built lazily on first call
+
+
+class IDWEstimator:
+    """
+    Inverse Distance Weighting SOH estimator.
+
+    Trained on sliding windows extracted from full discharge logs at multiple
+    SOC starting levels (see calibrate3.py and config.IDW_TRAINING_WINDOWS).
+
+    Features
+    --------
+    dV_dAh_norm          : voltage drop per mAh, normalised by OCV slope
+                           — primary SOH indicator, mostly SOC-independent
+    soc_start_pct        : starting SOC — ensures like-for-like comparison
+    cell_spread_start_mV : cell imbalance at window start
+    cell_spread_delta_mV : spread growth over window (identifies diverging packs)
+
+    IDW is preferred over GPR for this dataset because:
+    - Only 8 training batteries → GPR over-extrapolates
+    - Sliding windows give ~50 training samples from the same 8 batteries
+    - Cell imbalance features catch packs where IR alone is misleading
+    """
+
+    def __init__(self, training_data: list, weights: dict) -> None:
+        self._data    = training_data
+        self._weights = weights
+
+        # Per-feature normalisation (std over training set)
+        feats = ["dV_dAh_norm", "soc_start_pct", "cell_spread_start_mV", "cell_spread_delta_mV"]
+        self._std: dict = {}
+        for f in feats:
+            vals = [d[f] for d in training_data if not math.isnan(float(d.get(f, math.nan)))]
+            std  = float(np.std(vals)) if len(vals) > 1 else 1.0
+            self._std[f] = std if std > 0 else 1.0
+
+    def predict(
+        self,
+        dV_dAh_norm:          float,
+        soc_start_pct:        float,
+        cell_spread_start_mV: float = math.nan,
+        cell_spread_delta_mV: float = math.nan,
+    ) -> tuple:
+        """Return (SOH_mean_pct, SOH_std_pct)."""
+        test = {
+            "dV_dAh_norm":          dV_dAh_norm,
+            "soc_start_pct":        soc_start_pct,
+            "cell_spread_start_mV": cell_spread_start_mV,
+            "cell_spread_delta_mV": cell_spread_delta_mV,
+        }
+
+        dists = []
+        sohs  = []
+        for d in self._data:
+            dist_sq = 0.0
+            for feat, w in self._weights.items():
+                v_t = float(test.get(feat, math.nan))
+                v_r = float(d.get(feat, math.nan))
+                if math.isnan(v_t) or math.isnan(v_r):
+                    continue
+                dist_sq += w * ((v_t - v_r) / self._std[feat]) ** 2
+            dists.append(math.sqrt(dist_sq))
+            sohs.append(float(d["known_soh"]))
+
+        if not dists:
+            return math.nan, math.nan
+
+        dists_arr = np.array(dists)
+        sohs_arr  = np.array(sohs)
+        eps       = 1e-6
+
+        inv_d    = 1.0 / (dists_arr + eps)
+        soh_mean = float(np.sum(inv_d * sohs_arr) / np.sum(inv_d))
+        soh_mean = max(50.0, min(110.0, soh_mean))
+
+        # Uncertainty: weighted spread among k nearest neighbours + distance component
+        k        = min(5, len(dists_arr))
+        top_idx  = np.argsort(dists_arr)[:k]
+        top_sohs = sohs_arr[top_idx]
+        top_inv  = 1.0 / (dists_arr[top_idx] + eps)
+        w_spread = float(np.sqrt(
+            np.sum(top_inv * (top_sohs - soh_mean) ** 2) / np.sum(top_inv)
+        ))
+        dist_unc = float(dists_arr.min()) * 1.0   # 1 % per normalised unit distance
+        soh_std  = math.sqrt(w_spread ** 2 + dist_unc ** 2)
+
+        return soh_mean, soh_std
+
+
+def _build_idw() -> IDWEstimator:
+    from config import IDW_TRAINING_WINDOWS, IDW_FEATURE_WEIGHTS
+    return IDWEstimator(IDW_TRAINING_WINDOWS, IDW_FEATURE_WEIGHTS)
+
+
+def soh_from_idw(
+    dV_dAh_norm:          float,
+    soc_start_pct:        float,
+    cell_spread_start_mV: float = math.nan,
+    cell_spread_delta_mV: float = math.nan,
+) -> tuple:
+    """
+    SOH estimation via Inverse Distance Weighting on sliding-window features.
+
+    Returns (SOH_mean_pct, SOH_std_pct).  Falls back to GPR when
+    IDW_TRAINING_WINDOWS is empty (config not yet calibrated).
+    """
+    global _idw_estimator
+    from config import IDW_TRAINING_WINDOWS
+    if not IDW_TRAINING_WINDOWS:
+        # Training data not yet generated — fall back to GPR
+        return math.nan, math.nan
+
+    if _idw_estimator is None:
+        _idw_estimator = _build_idw()
+
+    return _idw_estimator.predict(
+        dV_dAh_norm=dV_dAh_norm,
+        soc_start_pct=soc_start_pct,
+        cell_spread_start_mV=cell_spread_start_mV,
+        cell_spread_delta_mV=cell_spread_delta_mV,
+    )
+
+
+# ─── Sliding-window training data builder ─────────────────────────────────
+
+
+def build_sliding_windows(
+    df:         pd.DataFrame,
+    known_soh:  float,
+    target_socs: "list[float] | None" = None,
+    window_s:   float = 900.0,
+) -> "list[dict]":
+    """
+    Extract multiple 15-min windows from a full discharge log at different
+    SOC starting levels.  Each window is labelled with known_soh.
+
+    Returns a list of feature dicts compatible with IDW_TRAINING_WINDOWS.
+
+    Parameters
+    ----------
+    df          : normalised DataFrame from csv_parser.load()
+    known_soh   : Coulomb-counted SOH for this discharge log (%)
+    target_socs : list of SOC % levels at which to start windows
+                  Default: [90, 80, 70, 60, 50, 40, 30]
+    window_s    : window duration in seconds (default 900 = 15 min)
+    """
+    if target_socs is None:
+        target_socs = [90.0, 80.0, 70.0, 60.0, 50.0, 40.0, 30.0]
+
+    V_ocv = measure_ocv(df)
+    if math.isnan(V_ocv):
+        return []
+
+    try:
+        seg = get_discharge_segment(df)
+    except ValueError:
+        return []
+
+    # Measure R_dc at discharge start (used for IR correction throughout)
+    I_arr  = -seg["Current"].values / 1000.0
+    I_std  = float(np.std(I_arr))
+    I_mean = float(np.mean(I_arr))
+    cv     = I_std / (I_mean + 1e-3)
+    if cv > 0.15:
+        I_trend = float(np.polyfit(np.arange(len(I_arr)), I_arr, 1)[0])
+        if I_trend < -0.005 and cv < 0.40:
+            surge = measure_surge(seg, V_ocv)
+        else:
+            surge = measure_surge_variable_current(seg, V_ocv)
+    else:
+        surge = measure_surge(seg, V_ocv)
+
+    R_dc = surge.R_dc_cell_mOhm
+    if math.isnan(R_dc) or R_dc <= 0:
+        return []
+
+    # Track SOC through the discharge via IR-corrected OCV
+    V_ocv_arr = ir_correct(seg, R_dc)          # V/cell estimated OCV
+    soc_arr   = np.array([soc_from_ocv(v) * 100.0 for v in V_ocv_arr])
+
+    t_arr  = seg["ElapsedTime"].values.astype(float)
+    t_last = float(t_arr[-1])
+
+    windows = []
+    for target_soc in target_socs:
+        # Find first index where SOC drops to target
+        below = np.where(soc_arr <= target_soc)[0]
+        if len(below) == 0:
+            continue
+        start_idx = int(below[0])
+
+        t_win_start = float(t_arr[start_idx])
+
+        # Need at least 75 % of window_s remaining after this point
+        if t_last - t_win_start < window_s * 0.75:
+            continue
+
+        # Build sub-segment starting from start_idx
+        win_seg = seg.iloc[start_idx:].copy().reset_index(drop=True)
+
+        # Re-zero elapsed time and cumulative charge for the sub-window
+        t0 = float(win_seg["ElapsedTime"].iloc[0])
+        q0 = float(win_seg["cum_mAh"].iloc[0])
+        win_seg["ElapsedTime"] = win_seg["ElapsedTime"].values - t0
+        win_seg["cum_mAh"]     = win_seg["cum_mAh"].values     - q0
+
+        # OCV at window start = IR-corrected value at start_idx
+        V_ocv_win = float(V_ocv_arr[start_idx])
+
+        try:
+            feats = extract_window_features(win_seg, R_dc, V_ocv_win, window_s)
+        except Exception:
+            continue
+
+        if math.isnan(feats.dV_dAh_norm):
+            continue
+
+        windows.append({
+            "known_soh":            known_soh,
+            "soc_start_pct":        float(soc_arr[start_idx]),
+            "dV_dAh_norm":          feats.dV_dAh_norm,
+            "cell_spread_start_mV": feats.cell_spread_start_mV,
+            "cell_spread_delta_mV": feats.cell_spread_delta_mV,
+            "weakest_cell_drop_mV": feats.weakest_cell_drop_mV,
+            "R_dc_cell_mOhm":       R_dc,
+        })
+
+    return windows
 
 
 # ─── High-level entry point ───────────────────────────────────────────────
@@ -1146,23 +1408,41 @@ def analyse(df: pd.DataFrame, window_s: float = 900.0) -> SOHResult:
                     "Defaulting to 25 °C for R_dc normalisation."
                 )
 
-    # ── GPR fallback ──────────────────────────────────────────────────────
-    # Primary use: when no post-discharge rest is logged (ΔSOC unavailable).
-    # Secondary use: cross-check when ΔSOC is available.
-    # Feature: R_dc normalised to 50 % SOC reference via HCGT lookup table.
-    # SOC for normalisation: use result.soc_start_pct if already computed,
-    # otherwise fall back to 50 % (= no correction, safe default).
+    # ── IDW / GPR regression fallback ────────────────────────────────────
+    # Used when no post-discharge rest is logged (ΔSOC unavailable).
+    # IDW uses sliding-window features (dV_dAh_norm + cell spread + SOC).
+    # Falls back to GPR (single R_dc feature) when IDW training data is absent.
     if result.R_dc_cell_mOhm and not math.isnan(result.R_dc_cell_mOhm):
         R_dc = result.R_dc_cell_mOhm
 
-        soc_for_gpr = (
+        soc_for_reg = (
             result.soc_start_pct
             if result.soc_start_pct is not None and not math.isnan(result.soc_start_pct)
             else 50.0
         )
-        # temp_for_gpr already set above from AuxTemp column (or 25 °C default)
 
-        soh_w, soh_std = soh_from_gpr(R_dc, soc_pct=soc_for_gpr, temp_c=temp_for_gpr)
+        # ── Extract window features for IDW ──────────────────────────────
+        _win_feats = None
+        try:
+            _win_feats = extract_window_features(seg, R_dc, V_ocv, window_s)
+        except Exception:
+            pass
+
+        # ── Try IDW first, fall back to GPR ──────────────────────────────
+        if _win_feats is not None and not math.isnan(_win_feats.dV_dAh_norm):
+            soh_w, soh_std = soh_from_idw(
+                dV_dAh_norm          = _win_feats.dV_dAh_norm,
+                soc_start_pct        = soc_for_reg,
+                cell_spread_start_mV = _win_feats.cell_spread_start_mV,
+                cell_spread_delta_mV = _win_feats.cell_spread_delta_mV,
+            )
+            if math.isnan(soh_w):
+                # IDW not calibrated yet — fall back to GPR
+                soh_w, soh_std = soh_from_gpr(R_dc, soc_pct=soc_for_reg, temp_c=temp_for_gpr)
+        else:
+            soh_w, soh_std = soh_from_gpr(R_dc, soc_pct=soc_for_reg, temp_c=temp_for_gpr)
+
+        soc_for_gpr = soc_for_reg  # keep alias for rest of block
 
         result.SOH_window_pct = round(soh_w, 1)
         result.window_std     = round(soh_std, 1) if not math.isnan(soh_std) else None
